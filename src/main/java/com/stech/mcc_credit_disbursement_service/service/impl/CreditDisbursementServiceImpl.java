@@ -1,10 +1,12 @@
 package com.stech.mcc_credit_disbursement_service.service.impl;
 
 import com.stech.mcc_credit_disbursement_service.client.IAccountRESTClient;
+import com.stech.mcc_credit_disbursement_service.config.PublisherMessageService;
 import com.stech.mcc_credit_disbursement_service.dto.AccountDTO;
 import com.stech.mcc_credit_disbursement_service.dto.CreditDisbursementDTO;
 import com.stech.mcc_credit_disbursement_service.dto.DepositDTO;
 import com.stech.mcc_credit_disbursement_service.entity.CreditDisbursementEntity;
+import com.stech.mcc_credit_disbursement_service.event.CreditDisbursementEvent;
 import com.stech.mcc_credit_disbursement_service.repository.ICreditDisbursementRepository;
 import com.stech.mcc_credit_disbursement_service.service.interfaces.ICreditDisbursementService;
 import lombok.AllArgsConstructor;
@@ -21,6 +23,7 @@ public class CreditDisbursementServiceImpl implements ICreditDisbursementService
 
     private final ICreditDisbursementRepository creditDisbursementRepository;
     private final IAccountRESTClient accountRESTClient;
+    private final PublisherMessageService publisherMessageService;
 
     @Override
     public List<CreditDisbursementDTO> getAll() {
@@ -41,7 +44,16 @@ public class CreditDisbursementServiceImpl implements ICreditDisbursementService
             log.info("Deposit in account successful");
             CreditDisbursementEntity creditDisbursementEntity = new CreditDisbursementEntity();
             creditDisbursementEntity.setData(creditDisbursementDTO);
-            return this.creditDisbursementRepository.save(creditDisbursementEntity).getDto();
+            CreditDisbursementEntity saveEntity = this.creditDisbursementRepository.save(creditDisbursementEntity);
+
+            CreditDisbursementEvent creditDisbursementEvent = CreditDisbursementEvent.builder()
+                    .accountNumber(creditDisbursementDTO.getAccountNumber())
+                    .customerCu(creditDisbursementDTO.getCustomerCu())
+                    .amount(creditDisbursementDTO.getAmount())
+                    .email("juan.suarez@pragma.com.co")
+                    .build();
+            this.publisherMessageService.sendCreditDisbursementEvent(creditDisbursementEvent);
+            return saveEntity.getDto();
         }
         return CreditDisbursementDTO.builder().build();
     }
